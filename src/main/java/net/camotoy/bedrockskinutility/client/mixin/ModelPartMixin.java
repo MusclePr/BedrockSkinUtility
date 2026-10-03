@@ -62,16 +62,16 @@ public class ModelPartMixin implements BedrockModelPart {
             poseStack.translate(0, this.pivot.y / 16.0F, 0);
         }
 
-        poseStack.mulPose((new Quaternionf()).rotationXYZ(this.rotation.x * DEGREES_TO_RADIANS, this.rotation.y * DEGREES_TO_RADIANS, this.rotation.z * DEGREES_TO_RADIANS));
+        poseStack.rotate((new Quaternionf()).rotationXYZ(this.rotation.x * DEGREES_TO_RADIANS, this.rotation.y * DEGREES_TO_RADIANS, this.rotation.z * DEGREES_TO_RADIANS));
 
         if (this.zRot != 0.0F) {
-            poseStack.mulPose((new Quaternionf()).rotationZ(this.zRot));
+            poseStack.rotate((new Quaternionf()).rotationZ(this.zRot));
         }
         if (this.yRot != 0.0F) {
-            poseStack.mulPose((new Quaternionf()).rotationY(this.yRot));
+            poseStack.rotate((new Quaternionf()).rotationY(this.yRot));
         }
         if (this.xRot != 0.0F) {
-            poseStack.mulPose((new Quaternionf()).rotationX(this.xRot));
+            poseStack.rotate((new Quaternionf()).rotationX(this.xRot));
         }
 
         if (useFullOffset) {

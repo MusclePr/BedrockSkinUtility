@@ -172,7 +172,8 @@ public final class BedrockMessageHandler {
                         dispatcherAccessor.bedrockskinutility$getEquipmentAssets(),
                         client.getAtlasManager(),
                         client.font,
-                        client.playerSkinRenderCache()
+                        client.playerSkinRenderCache(),
+                        client.getPalettedTextureManager()
                 );
                 final BedrockPlayerRenderer bedrockRenderer = new BedrockPlayerRenderer(entityContext, slim, identifier);
                 bedrockRenderer.bedrockskinutility$setModel(bedrockModel);

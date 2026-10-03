@@ -20,8 +20,8 @@
     "BedrockSkinUtility.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.18.5",
+    "fabricloader": ">=0.19.5",
     "fabric-api": "*",
-    "minecraft": ">=26.1"
+    "minecraft": ">=26.3"
   }
 }
