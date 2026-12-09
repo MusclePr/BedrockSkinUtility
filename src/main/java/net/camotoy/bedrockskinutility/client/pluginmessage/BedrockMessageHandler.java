@@ -1,6 +1,5 @@
 package net.camotoy.bedrockskinutility.client.pluginmessage;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import net.camotoy.bedrockskinutility.client.BedrockCachedProperties;
 import net.camotoy.bedrockskinutility.client.BedrockPlayerEntityModel;
 import net.camotoy.bedrockskinutility.client.BedrockPlayerRenderer;
@@ -22,8 +21,10 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.renderer.texture.Base64TextureProvider2d;
+import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -34,6 +35,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,11 +51,16 @@ public final class BedrockMessageHandler {
     }
 
     public void handle(CapeData payload, ClientPlayNetworking.Context context) {
-        NativeImage capeImage = toNativeImage(payload.capeData(), payload.width(), payload.height());
+        final String capeImage;
+        try {
+            capeImage = encodeImage(payload.capeData(), payload.width(), payload.height());
+        } catch (IOException e) {
+            logger.error("[BSU] Failed to encode cape image for {}", payload.playerUuid(), e);
+            return;
+        }
 
         context.client().submit(() -> {
-            // As of 1.17.1, identical identifiers do not result in multiple objects of the same type being registered
-            context.client().getTextureManager().register(payload.identifier(), new DynamicTexture(() -> payload.identifier().toString() + capeImage.hashCode(), capeImage));
+            context.client().getTextureManager().registerProvider(payload.identifier(), new BedrockTextureProvider(capeImage));
             applyCapeTexture(context.client().getConnection(), payload.playerUuid(), payload.identifier());
         });
     }
@@ -105,10 +112,11 @@ public final class BedrockMessageHandler {
             return;
         }
 
-        NativeImage skinImage = toNativeImage(info.getData(), info.getWidth(), info.getHeight());
-
-        if (skinImage == null) {
-            logger.error("[BSU] Failed to decode skin image for {}", payload.playerUuid());
+        final String skinImage;
+        try {
+            skinImage = encodeImage(info.getData(), info.getWidth(), info.getHeight());
+        } catch (IOException e) {
+            logger.error("[BSU] Failed to encode skin image for {}", payload.playerUuid(), e);
             return;
         }
 
@@ -149,10 +157,8 @@ public final class BedrockMessageHandler {
             bedrockModel = null;
         }
 
-        final NativeImage finalSkinImage = skinImage;
-
         client.submit(() -> {
-            client.getTextureManager().register(identifier, new DynamicTexture(() -> identifier.toString() + finalSkinImage.hashCode(), finalSkinImage));
+            client.getTextureManager().registerProvider(identifier, new BedrockTextureProvider(skinImage));
 
             final ClientPacketListener connection = client.getConnection();
             AvatarRenderer<AbstractClientPlayer> renderer = null;
@@ -213,15 +219,24 @@ public final class BedrockMessageHandler {
         }
     }
 
-    private NativeImage toNativeImage(byte[] data, int width, int height) {
+    private String encodeImage(byte[] data, int width, int height) throws IOException {
         BufferedImage bufferedImage = SkinUtils.toBufferedImage(data, width, height);
 
         final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        try {
-            ImageIO.write(bufferedImage, "png", outputStream);
-            return NativeImage.read(outputStream.toByteArray());
-        } catch (IOException ignored) {
-            return null;
+        if (!ImageIO.write(bufferedImage, "png", outputStream)) {
+            throw new IOException("No PNG image writer available");
+        }
+        return Base64.getEncoder().encodeToString(outputStream.toByteArray());
+    }
+
+    private static final class BedrockTextureProvider extends Base64TextureProvider2d {
+        private BedrockTextureProvider(String encodedImage) {
+            super(encodedImage);
+        }
+
+        @Override
+        public TextureResources createTexture(TextureContents contents, Identifier identifier) {
+            return TextureResources.from2dImage(identifier::toString, contents.image());
         }
     }
 }
